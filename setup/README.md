@@ -144,7 +144,7 @@ Benötigt auf dem Host: `bash`, `docker`, `curl`, `jq`.
 - **Kopia-Ignores**: `kopia/ignore.rules` (Syntax wie `.gitignore`), Werte aus
   dem erprobten Setup in `docs/kopia-backblaze.md`.
 - **n8n-Credentials**: `n8n/credentials.json` (gitignored, aus
-  `credentials.json.example` kopieren und ausfüllen). Ab n8n 3.6 nötig für
+  `credentials.json.example` kopieren und ausfüllen). Nötig für
   jeden Workflow auf `;true`, ein Platzhalter als Wert genügt. IDs darin sind
   bewusst fest und passen zu den `credentials`-Referenzen, die die Workflow-Dateien in `n8n/` bereits
   enthalten (geprüft: alle Workflows aus `workflows.list.example`
@@ -156,7 +156,7 @@ Benötigt auf dem Host: `bash`, `docker`, `curl`, `jq`.
   vorausgewählt, ohne Nachziehen in der n8n-UI. Gleiche
   Idempotenz wie bei Workflows: vorhandene ID wird übersprungen, `--force`
   überschreibt (z. B. um ein rotiertes Token nachzuziehen). Fehlt die
-  Datei, warnt das Skript; n8n ab 3.6 lehnt das Veröffentlichen dann ab, und
+  Datei, warnt das Skript; n8n lehnt das Veröffentlichen dann ab, und
   das Setup endet mit der Meldung von n8n.
 - **Instanz-Einstellungen**: `n8n/config.json` (versioniert, aus
   `config.json.example` kopieren und ausfüllen; **keine Geheimnisse**, die
@@ -425,7 +425,7 @@ gelten drei Regeln.
 
 **Immer `;true` in `workflows.list`.** n8n 2.x holt beim Aufruf die
 *veröffentlichte* Fassung; ein unveröffentlichter Sub ist ein stiller
-Totalausfall seines Aufrufers. n8n ab 3.6 veröffentlicht den Aufrufer gar nicht
+Totalausfall seines Aufrufers. n8n veröffentlicht den Aufrufer dann gar nicht
 erst; `apply.sh` veröffentlicht deshalb alle `sub-*` vor den übrigen.
 Als Regel für alle ist das billiger als eine Einzelfallabwägung.
 

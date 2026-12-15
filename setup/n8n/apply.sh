@@ -12,8 +12,8 @@
 #     sichtbar, obwohl active=true (geprüft per SQLite-Direktabfrage).
 #   - Die laufende n8n-Instanz sieht DB-Änderungen der CLI erst nach einem
 #     Container-Restart → Reihenfolge: import → publish → restart → healthz.
-#   - Ab n8n 3.6 lehnt `publish:workflow` einen Workflow ab, solange ein
-#     aufgerufener Sub-Workflow unveröffentlicht ist oder eine referenzierte
+#   - `publish:workflow` lehnt einen Workflow ab, solange ein aufgerufener
+#     Sub-Workflow unveröffentlicht ist oder eine referenzierte
 #     Credential fehlt → `sub-*` zuerst veröffentlichen, Credentials vorher
 #     importieren.
 #
@@ -100,7 +100,7 @@ if [ -f "$CREDENTIALS_FILE" ]; then
   fi
 else
   warn "einstellungen/n8n/credentials.json nicht vorhanden - es werden keine Credentials importiert."
-  warn "  Ab n8n 3.6 lassen sich Workflows ohne ihre Credentials nicht veröffentlichen."
+  warn "  n8n veröffentlicht keinen Workflow, dessen Credentials fehlen."
   warn "  Vorlage: config-template/einstellungen/n8n/credentials.json.example (Platzhalter genügen)"
 fi
 
@@ -226,7 +226,7 @@ if [ "$imported" -eq 0 ]; then
   exit 0
 fi
 
-# Erst die Sub-Workflows, dann ihre Aufrufer (n8n ab 3.6, siehe oben). Innerhalb
+# Erst die Sub-Workflows, dann ihre Aufrufer (siehe oben). Innerhalb
 # der Subs gilt die Reihenfolge der workflows.list: sub-einstellungen steht dort
 # vorn, weil andere Subs ihn aufrufen.
 #

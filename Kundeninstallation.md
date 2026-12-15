@@ -383,9 +383,8 @@ Gibt eine Zeile `Generated token <...>` zurück. Der Token wird gleich
      aus: ein Key damit darf trotz Sperre löschen.
 
 `einstellungen/n8n/credentials.json` aus `credentials.json.example` im selben
-Ordner anlegen und ausfüllen. Alle vier Einträge müssen darin bleiben: Ab n8n 3.6
-lässt sich ein Workflow nicht veröffentlichen, solange eine seiner Credentials
-fehlt, und das Setup bricht ab. Was noch nicht vorliegt, etwa der
+Ordner anlegen und ausfüllen. Alle vier Einträge müssen darin bleiben: n8n
+veröffentlicht keinen Workflow, dessen Credential fehlt, und das Setup bricht ab. Was noch nicht vorliegt, etwa der
 Mistral-API-Key, behält den Platzhalter. Nachgetragene Werte übernimmt
 `./paper-werk setup n8n --force`; das überschreibt auch die Workflows. Ohne
 `--force` den Wert direkt in der n8n-Oberfläche eintragen. Siehe
