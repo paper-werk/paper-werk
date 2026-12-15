@@ -125,6 +125,20 @@ Kompression `zstd`, ein täglicher Snapshot zur Uhrzeit aus
 `einstellungen/kopia/ignore.rules`. Benachrichtigungen per Mail werden im
 Kopia-Web-UI eingerichtet.
 
+### Überwachung
+
+Ohne Verbindung zum Repository, etwa bei erreichtem Transaktionslimit („cap
+exceeded“), erstellt Kopia keine Snapshots. Der Server wiederholt den
+Verbindungsaufbau (`--async-repo-connect`) und holt den fälligen Snapshot
+danach nach.
+
+Den Ausfall meldet der n8n-Workflow `sicherung-pruefen` per Mail: täglich um
+7:15 Uhr, wenn Kopia nicht erreichbar oder nicht verbunden ist oder der letzte
+Snapshot fehlt, älter als 26 Stunden, unvollständig oder fehlerhaft ist. Er
+wird deaktiviert importiert und braucht die Credentials „SMTP account“ und
+„Basic Auth Kopia“. Fällt n8n oder die Internetverbindung aus, kommt keine
+Mail.
+
 ## Lifecycle-Regel
 
 Löscht Kopia einen Blob, setzt Backblaze einen *Hide-Marker*; der Inhalt

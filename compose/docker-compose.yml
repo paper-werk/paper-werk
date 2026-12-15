@@ -215,9 +215,14 @@ services:
       # Prozessliste des Hosts steht. In docker inspect bleibt es sichtbar.
       KOPIA_SERVER_USERNAME: ${KOPIA_SERVER_USERNAME}
       KOPIA_SERVER_PASSWORD: ${KOPIA_SERVER_PASSWORD}
+    # --async-repo-connect: Ohne die Option beendet sich der Server, wenn das
+    # Repository beim Start nicht erreichbar ist, und der Container startet in
+    # einer Schleife neu. Mit ihr wiederholt er den Verbindungsaufbau und holt
+    # fällige Snapshots nach. Die Option steht nur in --help-full.
     command:
       - server
       - start
+      - --async-repo-connect
       - --disable-csrf-token-checks
       - --insecure
       - --address=0.0.0.0:51515

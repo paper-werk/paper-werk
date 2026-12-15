@@ -10,7 +10,7 @@
 #
 # n8n veröffentlicht einen Workflow nur, wenn alle seine Credentials in n8n
 # existieren. Für die Einträge mit ';true' müssen deshalb
-# alle vier Credentials aus credentials.json.example importiert sein, auch
+# alle fünf Credentials aus credentials.json.example importiert sein, auch
 # "Header Auth Mistral". Ein Platzhalter als Wert genügt.
 #
 
@@ -89,6 +89,7 @@ n8n/vertragsdaten-erkennen-mistral.json;true
 #   erinnerung-einfach           täglich 08:00
 #   kuendigungsfristen-melden    Mo 08:00
 #   paperless-health-check       täglich 07:00
+#   sicherung-pruefen            täglich 07:15
 #   steuer-beleg-monatslauf      1. des Monats 06:00
 # steuer-beleg-sofort ist zwar ein Webhook, verschickt aber ebenfalls Mail.
 #
@@ -101,6 +102,9 @@ n8n/angebots-nachfass.json;false
 n8n/erinnerung-einfach.json;false
 n8n/kuendigungsfristen-melden.json;false
 n8n/paperless-health-check.json;false
+# Braucht zusätzlich die Credential "Basic Auth Kopia". Aktivieren, sobald der
+# Mailversand geprüft ist: Einen Ausfall der Sicherung meldet sonst niemand.
+n8n/sicherung-pruefen.json;false
 
 # ── Steuerversand: erst den Kanal wählen, dann scharf schalten ──────────────
 # Die beiden hier wählen nur aus; verschickt wird im Sub (siehe oben).
