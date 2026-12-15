@@ -12,6 +12,10 @@
 #     sichtbar, obwohl active=true (geprüft per SQLite-Direktabfrage).
 #   - Die laufende n8n-Instanz sieht DB-Änderungen der CLI erst nach einem
 #     Container-Restart → Reihenfolge: import → publish → restart → healthz.
+#   - Ab n8n 3.6 lehnt `publish:workflow` einen Workflow ab, solange ein
+#     aufgerufener Sub-Workflow unveröffentlicht ist oder eine referenzierte
+#     Credential fehlt → `sub-*` zuerst veröffentlichen, Credentials vorher
+#     importieren.
 #
 # Idempotent, aber NICHT destruktiv: Ein Workflow, der in n8n schon existiert
 # (gleiche ID), wird standardmäßig übersprungen statt überschrieben, weil sonst
@@ -32,7 +36,7 @@ MANIFEST="$PROJECT_DIR/einstellungen/n8n/workflows.list"
 docker inspect "$N8N_CONTAINER" >/dev/null 2>&1 \
   || die "n8n-Container '$N8N_CONTAINER' nicht gefunden (N8N_CONTAINER in setup.conf prüfen)"
 
-# ── Credentials (optional) ──────────────────────────────────────────────────
+# ── Credentials ─────────────────────────────────────────────────────────────
 # n8n/credentials.json (gitignored, aus credentials.json.example). IDs sind
 # dort bewusst fest und passen zu den credentials-Referenzen in den
 # Workflow-Dateien, damit sie nach dem Import automatisch im Node vorausgewählt
@@ -95,7 +99,9 @@ if [ -f "$CREDENTIALS_FILE" ]; then
     warn "  bash setup.sh --project <projektordner> n8n --force"
   fi
 else
-  log "n8n/credentials.json nicht vorhanden - übersprungen (optional, siehe credentials.json.example)."
+  warn "einstellungen/n8n/credentials.json nicht vorhanden - es werden keine Credentials importiert."
+  warn "  Ab n8n 3.6 lassen sich Workflows ohne ihre Credentials nicht veröffentlichen."
+  warn "  Vorlage: config-template/einstellungen/n8n/credentials.json.example (Platzhalter genügen)"
 fi
 
 # Vorhandene Workflow-IDs einmal vorab abfragen (Format je Zeile "id|name").
@@ -112,6 +118,29 @@ active_ids=$(docker exec -u node "$N8N_CONTAINER" n8n list:workflow --active=tru
 imported=0
 skipped=0
 declare -a activate_ids=()
+declare -a activate_sub_ids=()
+
+# Merkt eine Workflow-ID zum Veröffentlichen vor, `sub-*` in einer eigenen
+# Liste: Sie müssen vor ihren Aufrufern veröffentlicht sein.
+vormerken() {
+  case "$(basename "$1")" in
+    sub-*) activate_sub_ids+=("$2") ;;
+    *)     activate_ids+=("$2") ;;
+  esac
+}
+
+# Veröffentlicht einen Workflow und bricht mit der Meldung von n8n ab, wenn
+# das scheitert. Zusätzlich zum Exit-Code wird der Text geprüft, falls eine
+# n8n-Version den Fehler nur ausgibt.
+veroeffentlichen() {
+  local id="$1" ausgabe code=0
+  ausgabe="$(docker exec -u node "$N8N_CONTAINER" n8n publish:workflow --id="$id" 2>&1)" || code=$?
+  if [ "$code" -ne 0 ] || grep -q 'Cannot publish' <<<"$ausgabe"; then
+    die "n8n: Workflow id=$id nicht veröffentlicht (Exit-Code $code):
+$(grep -v '^\[license SDK\]' <<<"$ausgabe")"
+  fi
+  ok "aktiviert + veröffentlicht: id=$id"
+}
 
 while IFS=';' read -r path active; do
   # CRLF-Reste entfernen, Kommentare/Leerzeilen überspringen
@@ -130,7 +159,7 @@ while IFS=';' read -r path active; do
     # ABER: die Veröffentlichung darf am Überspringen nicht hängenbleiben.
     #
     # Ein bloßes `continue` übersprünge die Zeile weiter unten, die den
-    # Workflow in activate_ids legt. Bei einem zweiten Lauf (die
+    # Workflow zum Veröffentlichen vormerkt. Bei einem zweiten Lauf (die
     # workflows.list ist gewachsen, oder ein erster Lauf brach ab) bliebe jeder
     # vorhandene ';true'-Workflow dann unveröffentlicht, auch fehler-melden,
     # während das Protokoll "übersprungen" meldet.
@@ -139,7 +168,7 @@ while IFS=';' read -r path active; do
     # Mail-Workflow bewusst wieder abgeschaltet, ist das seine Entscheidung und
     # kein Zustand, den ein Setup-Lauf zurückdrehen darf.
     if [ "$active" = "true" ] && ! grep -qx "$wf_id" <<<"$active_ids"; then
-      activate_ids+=("$wf_id")
+      vormerken "$path" "$wf_id"
       log "  ... steht auf ';true', ist aber nicht veröffentlicht - wird nachgeholt."
     fi
     continue
@@ -156,7 +185,7 @@ while IFS=';' read -r path active; do
   ok "importiert: $path (id=$wf_id)"
   imported=$((imported + 1))
 
-  [ "$active" = "true" ] && activate_ids+=("$wf_id")
+  [ "$active" = "true" ] && vormerken "$path" "$wf_id"
 done <"$MANIFEST"
 
 # ── Seeder für die Instanz-Einstellungen ────────────────────────────────────
@@ -197,6 +226,10 @@ if [ "$imported" -eq 0 ]; then
   exit 0
 fi
 
+# Erst die Sub-Workflows, dann ihre Aufrufer (n8n ab 3.6, siehe oben). Innerhalb
+# der Subs gilt die Reihenfolge der workflows.list: sub-einstellungen steht dort
+# vorn, weil andere Subs ihn aufrufen.
+#
 # ${arr[@]+"${arr[@]}"} statt "${arr[@]}": In Bash 3.2 (der Version, die macOS
 # bis heute als /bin/bash ausliefert) bricht die Expansion eines LEEREN Arrays
 # unter `set -u` mit "unbound variable" ab, obwohl das Array oben deklariert ist
@@ -204,9 +237,8 @@ fi
 # jede workflows.list, in der kein einziger Eintrag auf ';true' steht, also auch
 # workflows.list.example und damit den normalen Kundeninstallationsweg auf einem
 # Mac. `${#activate_ids[@]}` weiter unten ist davon nicht betroffen.
-for wf_id in ${activate_ids[@]+"${activate_ids[@]}"}; do
-  docker exec -u node "$N8N_CONTAINER" n8n publish:workflow --id="$wf_id" >/dev/null
-  ok "aktiviert + veröffentlicht: id=$wf_id"
+for wf_id in ${activate_sub_ids[@]+"${activate_sub_ids[@]}"} ${activate_ids[@]+"${activate_ids[@]}"}; do
+  veroeffentlichen "$wf_id"
 done
 
 log "Starte n8n-Container neu, damit die Instanz die Änderungen übernimmt …"
@@ -260,4 +292,4 @@ if [ "$seed_config" = "true" ]; then
   ok "Seeder 'config-tabelle-schreiben' wieder unveröffentlicht."
 fi
 
-ok "n8n: $imported Workflow(s) importiert, ${#activate_ids[@]} aktiviert+veröffentlicht, $skipped übersprungen."
+ok "n8n: $imported Workflow(s) importiert, $((${#activate_sub_ids[@]} + ${#activate_ids[@]})) aktiviert+veröffentlicht, $skipped übersprungen."

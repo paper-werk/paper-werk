@@ -144,20 +144,20 @@ Benötigt auf dem Host: `bash`, `docker`, `curl`, `jq`.
 - **Kopia-Ignores**: `kopia/ignore.rules` (Syntax wie `.gitignore`), Werte aus
   dem erprobten Setup in `docs/kopia-backblaze.md`.
 - **n8n-Credentials**: `n8n/credentials.json` (gitignored, aus
-  `credentials.json.example` kopieren und ausfüllen), optional, aber
-  empfohlen. IDs darin sind bewusst fest und passen zu den
-  `credentials`-Referenzen, die die Workflow-Dateien in `n8n/` bereits
+  `credentials.json.example` kopieren und ausfüllen). Ab n8n 3.6 nötig für
+  jeden Workflow auf `;true`, ein Platzhalter als Wert genügt. IDs darin sind
+  bewusst fest und passen zu den `credentials`-Referenzen, die die Workflow-Dateien in `n8n/` bereits
   enthalten (geprüft: alle Workflows aus `workflows.list.example`
-  referenzieren konsistent dieselben drei IDs für "Header Auth paperless",
-  "Header Auth Mistral", "SMTP account". Einige *nicht* gelistete Workflows
-  in `n8n/` nutzen dagegen weitere, hier nicht ausgelieferte Credential-IDs
+  referenzieren konsistent dieselben vier IDs für "Header Auth paperless",
+  "Header Auth Mistral", "SMTP account", "Header Auth paper-werk".
+  Einige *nicht* gelistete Workflows in `n8n/` nutzen dagegen weitere, hier nicht ausgelieferte Credential-IDs
   und brauchen nach einem manuellen Import Nacharbeit in der UI). Dadurch
   ist die Credential nach dem Import automatisch im jeweiligen Node
   vorausgewählt, ohne Nachziehen in der n8n-UI. Gleiche
   Idempotenz wie bei Workflows: vorhandene ID wird übersprungen, `--force`
-  überschreibt (z. B. um ein rotiertes Token nachzuziehen). Ohne die Datei
-  wird dieser Schritt übersprungen; Workflows lassen sich dann wie
-  bisher manuell in der UI verdrahten.
+  überschreibt (z. B. um ein rotiertes Token nachzuziehen). Fehlt die
+  Datei, warnt das Skript; n8n ab 3.6 lehnt das Veröffentlichen dann ab, und
+  das Setup endet mit der Meldung von n8n.
 - **Instanz-Einstellungen**: `n8n/config.json` (versioniert, aus
   `config.json.example` kopieren und ausfüllen; **keine Geheimnisse**, die
   gehören in `credentials.json`): die Adressen und URLs dieser
@@ -425,8 +425,9 @@ gelten drei Regeln.
 
 **Immer `;true` in `workflows.list`.** n8n 2.x holt beim Aufruf die
 *veröffentlichte* Fassung; ein unveröffentlichter Sub ist ein stiller
-Totalausfall seines Aufrufers. Als Regel für alle ist das billiger als eine
-Einzelfallabwägung.
+Totalausfall seines Aufrufers. n8n ab 3.6 veröffentlicht den Aufrufer gar nicht
+erst; `apply.sh` veröffentlicht deshalb alle `sub-*` vor den übrigen.
+Als Regel für alle ist das billiger als eine Einzelfallabwägung.
 
 **Eingaben werden definiert, nicht durchgereicht.** Der Trigger nutzt
 `inputSource: workflowInputs` mit benannten Feldern. Mit `passthrough` hängt der
@@ -835,7 +836,7 @@ Postfach prüfen, wieder deaktivieren.
 ## Eingebaute Stolperfallen-Vermeidung
 
 - n8n-CLI-Import setzt `active` auf false zurück → Skript aktiviert explizit
-  per `update:workflow` und startet danach den Container neu (die laufende
+  per `publish:workflow` und startet danach den Container neu (die laufende
   Instanz sieht DB-Änderungen erst nach Restart), dann `healthz`-Poll.
 - **Workflows loswerden:** Die n8n-CLI kann Workflows weder löschen noch
   archivieren; sie kennt nur `export/import/list/publish/unpublish/update`.

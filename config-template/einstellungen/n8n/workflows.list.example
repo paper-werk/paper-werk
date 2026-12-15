@@ -5,7 +5,13 @@
 # angehängtes "# ..." würde ';true' also unbemerkt entwerten.
 #
 # Hinweis: Der n8n-CLI-Import setzt 'active' immer auf false zurück;
-# das Aktivieren übernimmt apply.sh danach explizit.
+# das Aktivieren übernimmt apply.sh danach explizit, zuerst für alle sub-*,
+# dann für den Rest.
+#
+# Ab n8n 3.6 lässt sich ein Workflow nur veröffentlichen, wenn alle seine
+# Credentials in n8n existieren. Für die Einträge mit ';true' müssen deshalb
+# alle vier Credentials aus credentials.json.example importiert sein, auch
+# "Header Auth Mistral". Ein Platzhalter als Wert genügt.
 #
 
 # ── Fehlermeldung: muss aktiv sein ───────────────────────────────────────────
@@ -41,6 +47,9 @@ n8n/fehler-melden-test.json;false
 # damit ein stiller Totalausfall seines Aufrufers. Deshalb steht hier nie
 # etwas anderes als ';true', und deshalb ist es eine Regel und keine
 # Einzelfallentscheidung.
+#
+# sub-einstellungen bleibt an erster Stelle: Andere Subs rufen ihn auf, und n8n
+# verlangt ab 3.6, dass er dann schon veröffentlicht ist.
 n8n/sub-einstellungen.json;true
 n8n/sub-handschrift-ocr-titel.json;true
 #
@@ -62,9 +71,9 @@ n8n/sub-sevdesk-versand.json;true
 # Paperless-Arbeitsablaufs, den ein Mensch bewusst startet (manuell oder über
 # den Scanner-Unterordner). Aktiv ausliefern ist hier das bessere Verhalten: ein INAKTIVER
 # Webhook-Workflow beantwortet den Aufruf aus Paperless mit 404, und das steht
-# dann nur im Paperless-Log. Aktiv, aber mit noch fehlendem Mistral-API-Key,
-# schlägt der Lauf sichtbar in der n8n-Ausführungsliste fehl: derselbe Fehler,
-# nur auffindbar. Die vier Paperless-Gegenstücke stehen in workflows.json
+# dann nur im Paperless-Log. Aktiv, aber mit dem Platzhalter statt eines
+# Mistral-API-Keys, schlägt der Lauf sichtbar in der n8n-Ausführungsliste fehl:
+# derselbe Fehler, nur auffindbar. Die vier Paperless-Gegenstücke stehen in workflows.json
 # passend dazu auf "enabled": true.
 n8n/titel-erzeugen-mistral.json;true
 n8n/handschrift-ocr-titel-mistral.json;true
