@@ -293,7 +293,7 @@ Die Werte dazu liegen in `config/einstellungen/`; `init` hat sie aus
 | `setup.conf` | Containernamen und Admin-Kennwort der App gesetzt; Token fehlt noch (unten) |
 | `n8n/config.json` | Adressen der Instanz; **vor dem n8n-Modul prüfen** |
 | `n8n/workflows.list` | welche Workflows importiert werden |
-| `n8n/credentials.json` | optional, aus `credentials.json.example` |
+| `n8n/credentials.json` | fehlt noch; aus `credentials.json.example` anlegen (unten) |
 | `kopia/ignore.rules` | was Kopia auslässt |
 | `paperless/starterpaket/*.json` | zusammengestellt aus `starterpakete/basis/` (+ Variante) |
 
@@ -382,9 +382,13 @@ Gibt eine Zeile `Generated token <...>` zurück. Der Token wird gleich
      25 Capabilities inklusive `bypassGovernance`, und die hebelt Object Lock
      aus: ein Key damit darf trotz Sperre löschen.
 
-n8n-Credentials optional in `einstellungen/n8n/credentials.json` ausfüllen (die Datei
-wurde oben mitkopiert; ohne sie wird der Credential-Import übersprungen) -
-siehe [setup/README.md](setup/README.md#wie-die-inhalte-gepflegt-werden).
+`einstellungen/n8n/credentials.json` aus `credentials.json.example` im selben
+Ordner anlegen und ausfüllen. Alle vier Einträge müssen darin bleiben: n8n
+veröffentlicht keinen Workflow, dessen Credential fehlt, und das Setup bricht ab. Was noch nicht vorliegt, etwa der
+Mistral-API-Key, behält den Platzhalter. Nachgetragene Werte übernimmt
+`./paper-werk setup n8n --force`; das überschreibt auch die Workflows. Ohne
+`--force` den Wert direkt in der n8n-Oberfläche eintragen. Siehe
+[setup/README.md](setup/README.md#wie-die-inhalte-gepflegt-werden).
 
 **Achtung: derselbe Paperless-Token gehört an zwei Stellen**, in
 `einstellungen/setup.conf` (für die Setup-Skripte) *und* in die Credential
@@ -494,9 +498,9 @@ feuert bei jeder Dokumentänderung.
   starten soll, braucht in Paperless das Recht *Arbeitsabläufe: Anzeigen*
   (`documents.view_workflow`).
 - **n8n** (`http://localhost:5678`): importierte Workflows sind sichtbar. Aktiv
-  sind nur die vier Webhook-Workflows ohne Mailversand. Alles, was Mail
-  verschickt, bleibt bewusst deaktiviert, bis Empfängeradressen und
-  SMTP-Zugang gesetzt sind (Begründung in `einstellungen/n8n/workflows.list` im
+  sind 13: `fehler-melden`, die sechs `sub-*` und sechs Webhook-Workflows ohne
+  Mailversand. Die übrigen Workflows mit Mailversand bleiben deaktiviert, bis
+  Empfängeradressen und SMTP-Zugang gesetzt sind (Begründung in `einstellungen/n8n/workflows.list` im
   Projektordner). Vor dem Aktivieren die jeweiligen Credentials
   (Mistral/sevDesk/…) eintragen.
 - **Instanz-Einstellungen** (n8n → **Data Tables** → `pw_config`): die Tabelle
