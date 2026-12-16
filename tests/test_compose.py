@@ -69,3 +69,11 @@ def test_jedes_image_hat_eine_feste_version():
         name, _, tag = bild.rpartition(":")
         assert name and "/" not in tag, bild
         assert tag not in ("", "latest"), bild
+
+
+def test_kopia_startet_ohne_erreichbares_repository():
+    """Ohne die Option beendet sich der Server, und der Container startet in
+    einer Schleife neu."""
+    text = (WURZEL / "compose" / "docker-compose.yml").read_text(encoding="utf-8")
+    dienst = text.split("\n  kopia:\n", 1)[1]
+    assert "      - --async-repo-connect\n" in dienst
