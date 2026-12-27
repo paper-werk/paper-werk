@@ -210,6 +210,31 @@
     ]
   },
   {
+    "_kommentar": "Übergibt ein Lieferantenangebot mit allen Positionen an paper-werk. Gegenstück in n8n: fremdangebot-einlesen-claude. Nur manueller Auslöser, weil das Dokument an Claude geht.",
+    "name": "Fremdangebot einlesen",
+    "order": 1035,
+    "enabled": true,
+    "triggers": [
+      {
+        "type": 5
+      }
+    ],
+    "actions": [
+      {
+        "type": 4,
+        "webhook": {
+          "url": "http://n8n:5678/webhook/fremdangebot-einlesen-claude",
+          "use_params": true,
+          "as_json": false,
+          "params": {
+            "doc_url": "{{doc_url}}"
+          },
+          "include_document": false
+        }
+      }
+    ]
+  },
+  {
     "_kommentar": "Uebergibt ein GEPRUEFTES Dokument an paper-werk. Gegenstueck in n8n: paper-werk-eingangsrechnung. --- Der Tag \"Paper-Werk senden\" ist die Unterschrift des Menschen unter \"ich habe die erkannten Werte gegengeprueft\"; ein Sprachmodell liest Betraege gut, aber nicht sicher, und was hier durchrutscht, landet in einer Projektkalkulation. --- Wie bei \"Steuerbeleg senden\" steht hier KEINE remove_tags-Aktion: Paperless loest aus, n8n entscheidet. Der n8n-Workflow setzt den Tag erst NACH der Antwort von paper-werk auf \"Paper-Werk gesendet\" um. Raeumte Paperless ihn sofort weg, waere bei einem Fehlschlag der Auftrag verloren; so bleiben die noch getaggten Dokumente die Liste der offenen Faelle.",
     "name": "Eingangsrechnung an paper-werk",
     "order": 140,

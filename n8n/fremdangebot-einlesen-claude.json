@@ -1,0 +1,487 @@
+{
+  "id": "pwFremdangebot2",
+  "name": "fremdangebot-einlesen-claude",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## fremdangebot-einlesen-claude\n\nLiest das PDF eines Lieferantenangebots mit Claude und übergibt Kopf und Positionen an Paper-Werk. Dort steht das Fremdangebot danach auf „Zu prüfen“.\n\n**Start auf zwei Wegen:**\n- Paper-Werk: Ereignisregel mit dem Ereignis „Fremdangebot“ und dieser Adresse, `http://n8n:5678/webhook/fremdangebot-einlesen-claude`. Löst beim Upload und bei „Erneut einlesen“ aus.\n- Paperless: Ablauf „Fremdangebot einlesen“, manuell gestartet, sendet `doc_url` an dieselbe Adresse.\n\n**Ablauf:** Der Webhook antwortet sofort, weil beide Aufrufer nach 5 s abbrechen. Die Arbeit macht `sub-fremdangebot-einlesen-claude`.\n\n**Fehler:** Bei einem Upload steht die Meldung am Fremdangebot, bei Paperless bekommt das Dokument den Tag `Fehler`. In beiden Fällen schickt `fehler-melden` eine Mail. Nach dem Beheben neu starten.\n\n**Voraussetzung:** `sub-einstellungen`, `sub-fehler-tag`, `fehler-melden`, veröffentlicht. **pw_config:** `paperless_url`, `paperless_url_oeffentlich`, `paperwerk_url`.",
+        "height": 560,
+        "width": 640
+      },
+      "id": "fac00000-0000-4000-8000-000000000001",
+      "name": "Doku",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -720,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fremdangebot-einlesen-claude",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "fac00000-0000-4000-8000-000000000002",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "fremdangebot-einlesen-claude"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "pwSubEinstell01",
+          "mode": "list",
+          "cachedResultName": "sub-einstellungen"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "fac00000-0000-4000-8000-000000000003",
+      "name": "Einstellungen holen",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const werte = $('Einstellungen holen').first().json;\nconst pw = (key) => {\n  const v = werte[key];\n  if (v === undefined || String(v).trim() === '') {\n    throw new Error('pw_config: \"' + key + '\" fehlt oder ist leer; in der n8n-Oberfläche unter \"Data Tables\" eintragen.');\n  }\n  return v;\n};\n\nconst body = $('Webhook').first().json.body ?? {};\n// \"Test senden\" an der Ereignisregel enthält kein echtes Angebot.\nif (body.test || body.aktion === 'test') return [];\n\nconst angebot_id = Number(body.fremdangebot?.id) || 0;\nconst doc_id = angebot_id ? 0\n  : Number(body.doc_id ?? String(body.doc_url ?? '').match(/\\/documents\\/(\\d+)/)?.[1]) || 0;\nif (!angebot_id && !doc_id) {\n  throw new Error('Aufruf ohne Fremdangebot und ohne Dokument.');\n}\nconst paperwerk_url = String(pw('paperwerk_url')).replace(/\\/+$/, '');\n\nreturn [{ json: {\n  angebot_id,\n  doc_id,\n  paperless_url: doc_id ? pw('paperless_url') : '',\n  paperwerk_url,\n  link: doc_id\n    ? pw('paperless_url_oeffentlich') + '/documents/' + doc_id + '/details'\n    : body.fremdangebot.admin_url,\n} }];"
+      },
+      "id": "fac00000-0000-4000-8000-000000000004",
+      "name": "Auftrag lesen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "pwSubFremdang02",
+          "mode": "list",
+          "cachedResultName": "sub-fremdangebot-einlesen-claude"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "angebot_id": "={{ $json.angebot_id }}",
+            "doc_id": "={{ $json.doc_id }}",
+            "paperless_url": "={{ $json.paperless_url }}",
+            "paperwerk_url": "={{ $json.paperwerk_url }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "angebot_id",
+              "displayName": "angebot_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number"
+            },
+            {
+              "id": "doc_id",
+              "displayName": "doc_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number"
+            },
+            {
+              "id": "paperless_url",
+              "displayName": "paperless_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "paperwerk_url",
+              "displayName": "paperwerk_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "fac00000-0000-4000-8000-000000000005",
+      "name": "Arbeit ausführen",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $('Auftrag lesen').first().json.doc_id > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "fac00000-0000-4000-8000-000000000006",
+      "name": "Aus Paperless?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $('Auftrag lesen').first().json.doc_id > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "fac00000-0000-4000-8000-000000000007",
+      "name": "Fehler in Paperless?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        880,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "pwSubFehlerTag1",
+          "mode": "list",
+          "cachedResultName": "sub-fehler-tag"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "doc_id": "={{ $('Auftrag lesen').first().json.doc_id }}",
+            "paperless_url": "={{ $('Auftrag lesen').first().json.paperless_url }}",
+            "fehler": "={{ false }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "doc_id",
+              "displayName": "doc_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number"
+            },
+            {
+              "id": "paperless_url",
+              "displayName": "paperless_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "fehler",
+              "displayName": "fehler",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "boolean"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "fac00000-0000-4000-8000-000000000008",
+      "name": "Fehler-Tag entfernen",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "pwSubFehlerTag1",
+          "mode": "list",
+          "cachedResultName": "sub-fehler-tag"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "doc_id": "={{ $('Auftrag lesen').first().json.doc_id }}",
+            "paperless_url": "={{ $('Auftrag lesen').first().json.paperless_url }}",
+            "fehler": "={{ true }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "doc_id",
+              "displayName": "doc_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number"
+            },
+            {
+              "id": "paperless_url",
+              "displayName": "paperless_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "fehler",
+              "displayName": "fehler",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "boolean"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "fac00000-0000-4000-8000-000000000009",
+      "name": "Fehler-Tag setzen",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        60
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Auftrag lesen').first().json.paperwerk_url }}/api/v1/fremdangebote/{{ $('Auftrag lesen').first().json.angebot_id }}/einlesen/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { fehler: String(String($('Arbeit ausführen').first(1).json.error?.message ?? $('Arbeit ausführen').first(1).json.error ?? 'unbekannter Fehler').replace(/ \\[line \\d+\\]$/, '')).slice(0, 1000) } }}"
+      },
+      "id": "fac00000-0000-4000-8000-000000000010",
+      "name": "Fehler vermerken",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1100,
+        240
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "pwApiToken000001",
+          "name": "Header Auth paper-werk"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ 'Fremdangebot ' + $('Auftrag lesen').first().json.link + ': ' + (String($('Arbeit ausführen').first(1).json.error?.message ?? $('Arbeit ausführen').first(1).json.error ?? 'unbekannter Fehler').replace(/ \\[line \\d+\\]$/, '')) }}"
+      },
+      "id": "fac00000-0000-4000-8000-000000000011",
+      "name": "Fehler melden",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Einstellungen holen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Einstellungen holen": {
+      "main": [
+        [
+          {
+            "node": "Auftrag lesen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auftrag lesen": {
+      "main": [
+        [
+          {
+            "node": "Arbeit ausführen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Arbeit ausführen": {
+      "main": [
+        [
+          {
+            "node": "Aus Paperless?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fehler in Paperless?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aus Paperless?": {
+      "main": [
+        [
+          {
+            "node": "Fehler-Tag entfernen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fehler in Paperless?": {
+      "main": [
+        [
+          {
+            "node": "Fehler-Tag setzen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fehler vermerken",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fehler-Tag setzen": {
+      "main": [
+        [
+          {
+            "node": "Fehler melden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fehler vermerken": {
+      "main": [
+        [
+          {
+            "node": "Fehler melden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Europe/Berlin",
+    "errorWorkflow": "pwFehlerMelden01"
+  },
+  "active": false,
+  "pinData": {}
+}

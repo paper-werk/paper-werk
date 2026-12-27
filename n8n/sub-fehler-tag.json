@@ -1,0 +1,192 @@
+{
+  "name": "sub-fehler-tag",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## sub-fehler-tag\n\nSetzt oder entfernt den Tag `Fehler` an einem Paperless-Dokument.\n\n**Eingaben:** `doc_id`, `paperless_url`, `fehler` (true = setzen, false = entfernen).\n\nSchreibt nur, wenn sich etwas ändert. Jeder Schreibzugriff lädt das Dokument in offenen Paperless-Fenstern neu. Im Normalfall (Lauf erfolgreich, kein Tag vorhanden) bleibt es deshalb beim Lesen.\n\n`modify_tags` ändert nur den genannten Tag. Ein PATCH mit der ganzen Tag-Liste würde Änderungen überschreiben, die ein Benutzer inzwischen gespeichert hat.",
+        "height": 360,
+        "width": 640
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        -420
+      ],
+      "id": "bfd00298-00a8-5439-b78b-bece5c0a0c8d",
+      "name": "Doku"
+    },
+    {
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "doc_id",
+              "type": "number"
+            },
+            {
+              "name": "paperless_url",
+              "type": "string"
+            },
+            {
+              "name": "fehler",
+              "type": "boolean"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "f0140039-783a-5821-a7db-2a54fc89160e",
+      "name": "Aufruf"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Aufruf').first().json.paperless_url }}/api/tags/?name__iexact=Fehler",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        208,
+        0
+      ],
+      "id": "96cbf426-6a11-5422-8f54-2fb49860ac32",
+      "name": "Tag suchen",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "0paJTBFFPS9HhU1N",
+          "name": "Header Auth paperless"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Aufruf').first().json.paperless_url }}/api/documents/{{ $('Aufruf').first().json.doc_id }}/?fields=id,tags",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        416,
+        0
+      ],
+      "id": "a7be1a35-1856-52c3-bea5-3baf9fde23d8",
+      "name": "Dokument laden",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "0paJTBFFPS9HhU1N",
+          "name": "Header Auth paperless"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const { doc_id, fehler } = $('Aufruf').first().json;\nconst tag = ($('Tag suchen').first().json.results ?? [])[0];\n\nif (!tag) {\n  if (!fehler) return [];\n  throw new Error('Der Tag \"Fehler\" fehlt in Paperless.');\n}\n\nconst vorhanden = ($input.first().json.tags ?? []).includes(tag.id);\nif (vorhanden === fehler) return [];\n\nreturn [{ json: {\n  documents: [doc_id],\n  method: 'modify_tags',\n  parameters: {\n    add_tags: fehler ? [tag.id] : [],\n    remove_tags: fehler ? [] : [tag.id],\n  },\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        624,
+        0
+      ],
+      "id": "9a13ea2b-6bcc-549d-80ba-bd66dbd80e74",
+      "name": "Änderung bestimmen"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Aufruf').first().json.paperless_url }}/api/documents/bulk_edit/",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        832,
+        0
+      ],
+      "id": "179db1e3-7d4d-554b-a419-8d01c223dc0c",
+      "name": "Tag schreiben",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "0paJTBFFPS9HhU1N",
+          "name": "Header Auth paperless"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Aufruf": {
+      "main": [
+        [
+          {
+            "node": "Tag suchen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag suchen": {
+      "main": [
+        [
+          {
+            "node": "Dokument laden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dokument laden": {
+      "main": [
+        [
+          {
+            "node": "Änderung bestimmen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Änderung bestimmen": {
+      "main": [
+        [
+          {
+            "node": "Tag schreiben",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin"
+  },
+  "id": "pwSubFehlerTag1",
+  "tags": []
+}

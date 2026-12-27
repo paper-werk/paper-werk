@@ -235,9 +235,9 @@ Häufige Fälle:
 
 ## Was offen ist
 
-* **Nur Eingangsrechnungen.** Ein unterschriebenes Angebot oder ein
-  Lieferschein des Nachunternehmers ginge denselben Weg, ist aber
-  schwerer: Beide haben Positionen, und die passen in kein Zusatzfeld.
+* **Nur Eingangsrechnungen.** Angebote von Lieferanten haben einen eigenen Weg,
+  siehe [fremdangebote-einlesen.md](fremdangebote-einlesen.md). Lieferscheine
+  fehlen.
 * **E-Rechnungen nur als CII.** Eine UBL-Datei im PDF geht den Mistral-Weg.
 * **Der Bruttobetrag wandert nicht mit.** paper-werk rechnet mit netto;
   brutto steht in Paperless und dient dem Menschen beim Gegenprüfen.

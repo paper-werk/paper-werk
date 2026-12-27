@@ -148,8 +148,8 @@ Benötigt auf dem Host: `bash`, `docker`, `curl`, `jq`.
   jeden Workflow auf `;true`, ein Platzhalter als Wert genügt. IDs darin sind
   bewusst fest und passen zu den `credentials`-Referenzen, die die Workflow-Dateien in `n8n/` bereits
   enthalten (geprüft: alle Workflows aus `workflows.list.example`
-  referenzieren konsistent dieselben vier IDs für "Header Auth paperless",
-  "Header Auth Mistral", "SMTP account", "Header Auth paper-werk".
+  referenzieren konsistent dieselben fünf IDs für "Header Auth paperless",
+  "Header Auth Mistral", "Header Auth Anthropic", "SMTP account", "Header Auth paper-werk".
   Einige *nicht* gelistete Workflows in `n8n/` nutzen dagegen weitere, hier nicht ausgelieferte Credential-IDs
   und brauchen nach einem manuellen Import Nacharbeit in der UI). Dadurch
   ist die Credential nach dem Import automatisch im jeweiligen Node

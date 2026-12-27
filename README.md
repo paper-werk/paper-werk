@@ -18,6 +18,8 @@ zusammen mit den Diensten, an die sie angebunden ist:
 - [Paperless-ngx](https://docs.paperless-ngx.com/) als Archiv. Festgeschriebene
   Belege werden dort abgelegt, eingehende Rechnungen kommen von dort in die
   Projektabrechnung ([docs/belege-nach-paper-werk.md](docs/belege-nach-paper-werk.md)).
+- Angebote von Lieferanten als PDF, gelesen mit allen Positionen
+  ([docs/fremdangebote-einlesen.md](docs/fremdangebote-einlesen.md)).
 - [n8n](https://n8n.io/) für die Abläufe zwischen Archiv, Anwendung und
   Steuerberatung ([n8n/](n8n/)).
 - [Kopia](https://kopia.io/) für die Datensicherung

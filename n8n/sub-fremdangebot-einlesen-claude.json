@@ -1,0 +1,583 @@
+{
+  "id": "pwSubFremdang02",
+  "name": "sub-fremdangebot-einlesen-claude",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## sub-fremdangebot-einlesen-claude\n\nArbeitsschritt von `fremdangebot-einlesen-claude`. Fehler behandelt der Aufrufer.\n\n**Eingaben:** `angebot_id` (Upload in Paper-Werk) oder `doc_id` (Dokument in Paperless), `paperless_url`, `paperwerk_url`.\n\n**Ablauf:** PDF holen, Claude liest die Seiten direkt und antwortet nach festem JSON-Schema, ohne eigene Texterkennung. Ein Dokument aus Paperless wird erst danach in Paper-Werk angelegt, damit ein Fehlversuch nichts hinterlässt. Zuletzt `POST /api/v1/fremdangebote/{id}/einlesen/`.\n\n**Erneutes Einlesen** ersetzt die Angaben, solange das Angebot nicht geprüft ist; danach antwortet Paper-Werk mit 409.\n\n**Credentials:** Header Auth paperless, Header Auth paper-werk (Gruppe „Belegübernahme“), Header Auth Anthropic (Header `x-api-key`).\n\n**Datenschutz:** Das vollständige PDF geht an die API von Anthropic (AVV nötig), Verarbeitung auch außerhalb der EU.\n\n**Anpassen:** Modell im Knoten „Konfiguration“, Anweisung und Schema im Knoten „Anfrage bauen“. Das Format steht in `docs/fremdangebote.md` von paper-werk-app.",
+        "height": 600,
+        "width": 640
+      },
+      "id": "fad00000-0000-4000-8000-000000000001",
+      "name": "Doku",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -720,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "angebot_id",
+              "type": "number"
+            },
+            {
+              "name": "doc_id",
+              "type": "number"
+            },
+            {
+              "name": "paperless_url",
+              "type": "string"
+            },
+            {
+              "name": "paperwerk_url",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "fad00000-0000-4000-8000-000000000002",
+      "name": "Aufruf",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: {\n  ...$('Aufruf').first().json,\n  // claude-haiku-5-5 kostet einen Bruchteil und las in Versuchen dieselben Zahlen.\n  modell: 'claude-sonnet-5-6',\n  // Zusatzfeld in Paperless mit der Projektnummer (paperless_einrichten).\n  feld_projekt: 'Projektnummer',\n} }];"
+      },
+      "id": "fad00000-0000-4000-8000-000000000003",
+      "name": "Konfiguration",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.doc_id > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "fad00000-0000-4000-8000-000000000004",
+      "name": "Aus Paperless?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Konfiguration').first().json.paperless_url }}/api/documents/{{ $('Konfiguration').first().json.doc_id }}/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "fad00000-0000-4000-8000-000000000005",
+      "name": "Dokument holen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        660,
+        -120
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "0paJTBFFPS9HhU1N",
+          "name": "Header Auth paperless"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 4000
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Konfiguration').first().json.paperless_url }}/api/custom_fields/?page_size=500",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "fad00000-0000-4000-8000-000000000006",
+      "name": "Feldliste holen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        880,
+        -120
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "0paJTBFFPS9HhU1N",
+          "name": "Header Auth paperless"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Konfiguration').first().json.paperless_url }}/api/documents/{{ $('Konfiguration').first().json.doc_id }}/download/?original=true",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "id": "fad00000-0000-4000-8000-000000000007",
+      "name": "PDF aus Paperless",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1100,
+        -120
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "0paJTBFFPS9HhU1N",
+          "name": "Header Auth paperless"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Konfiguration').first().json.paperwerk_url }}/api/v1/fremdangebote/{{ $('Konfiguration').first().json.angebot_id }}/datei/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "id": "fad00000-0000-4000-8000-000000000008",
+      "name": "PDF aus Paper-Werk",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1100,
+        120
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "pwApiToken000001",
+          "name": "Header Auth paper-werk"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const [schluessel, meta] = Object.entries($input.first().binary ?? {})[0] ?? [];\nif (!schluessel) throw new Error('Kein PDF vom Download erhalten.');\nconst puffer = await this.helpers.getBinaryDataBuffer(0, schluessel);\nif (!puffer.subarray(0, 1024).includes('%PDF-')) throw new Error('Das Dokument ist kein PDF.');\n\nconst PROMPT = `Du liest das Angebot eines Lieferanten oder Handwerksbetriebs und gibst es als JSON zurück.\n\nRegeln:\n- Übernimm nur, was im Dokument steht. Erfinde und berechne nichts. Was fehlt, ist null, ein fehlender Text \"\".\n- Zahlen mit Punkt als Dezimaltrenner, ohne Tausenderpunkte und Währung: aus \"1.234,50 €\" wird \"1234.50\".\n- ist_angebot: false, wenn das Dokument kein Angebot, Kostenvoranschlag oder Nachtragsangebot ist (etwa eine Rechnung). Dann bleiben die übrigen Felder leer.\n- lieferant: Firma, die das Angebot schreibt, nicht der Empfänger. Nur der Firmenname mit Rechtsform.\n- datum: Datum des Angebots, JJJJ-MM-TT. gueltig_bis: nur, wenn ein Datum genannt ist, sonst null.\n- bindefrist: Frist ohne Datum im Wortlaut, etwa \"6 Wochen\", sonst \"\".\n- projektreferenz: Bauvorhaben, Projektnummer oder Kommission des Empfängers, etwa \"BV Müller, Landshut\". Interne Nummern des Lieferanten (Projekt, Beleg, Kundennummer in seinem Kopf) gehören nicht hierher.\n- betrag_netto: Angebotssumme ohne Umsatzsteuer nach Abzug von Nachlässen.\n- positionen: jede Position mit Menge oder Preis, in der Reihenfolge des Dokuments. Titel, Zwischensummen, Überträge, Summen, Umsatzsteuer und Skonto sind keine Positionen. Hinweise und Vorbemerkungen auch nicht, ebenso Zeilen mit Betrag 0, die nur das Bauvorhaben oder eine Überschrift nennen.\n- Ein Nachlass oder Zuschlag auf die ganze Summe ist eine eigene Position am Ende: Bezeichnung wie im Dokument, menge \"1\", einheit \"psch\", betrag beim Nachlass negativ.\n- ueberschrift: Steht über Positionen eine Zwischenüberschrift ohne eigene Nummer, die sagt, wofür sie sind (etwa \"Dachrinne, Titanzink:\"), steht sie bei jeder Position darunter, bis zur nächsten. Sonst \"\". Nummerierte Titel gehören nicht hierher.\n- position: Ordnungszahl der Position, \"\" ohne eigene Nummer.\n- bezeichnung: die erste Zeile oder der hervorgehobene Kurztext der Leistung. Vermerke wie \"Bedarfsposition\" oder \"Alternativposition\" sind keine Bezeichnung, sie gehören an den Anfang von langtext. langtext: der übrige Text der Position, ohne ihn zu kürzen.\n- einheit: wie im Dokument, etwa \"m²\", \"Stk\", \"lfm\", \"Std\", \"psch\"; \"\" ohne Angabe.\n- einzelpreis: netto je Einheit. Gilt der Preis je 100 oder je 1000, teile ihn durch 100 oder 1000 und nenne die Preiseinheit im langtext.\n- betrag: Gesamtpreis der Position laut Dokument, null, wenn dort nur der Einzelpreis steht.\n- optional: true bei Bedarfs-, Eventual-, Alternativ- und Wahlpositionen und wenn der Betrag nicht in die Summe eingeht.\n- hinweis: Angaben zum ganzen Angebot, die für die Beauftragung wichtig sind (Steuerschuldnerschaft nach § 13b, Lieferzeit, bauseitige Leistungen, Zahlungsziel), knapp und im Wortlaut, sonst \"\".`;\n\nconst text = { type: 'string' };\nconst oder_null = { type: ['string', 'null'] };\nconst ja_nein = { type: 'boolean' };\nconst objekt = (properties) => ({\n  type: 'object', properties, required: Object.keys(properties), additionalProperties: false,\n});\nconst SCHEMA = objekt({\n  ist_angebot: ja_nein, lieferant: text, nummer: text, datum: oder_null, gueltig_bis: oder_null,\n  bindefrist: text, projektreferenz: text, betrag_netto: oder_null, hinweis: text,\n  positionen: { type: 'array', items: objekt({\n    ueberschrift: text, position: text, bezeichnung: text, langtext: text, menge: oder_null, einheit: text,\n    einzelpreis: oder_null, betrag: oder_null, optional: ja_nein,\n  }) },\n});\n\nreturn [{ json: { body: {\n  model: $('Konfiguration').first().json.modell,\n  max_tokens: 32000,\n  output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },\n  messages: [{ role: 'user', content: [\n    { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: puffer.toString('base64') } },\n    { type: 'text', text: PROMPT },\n  ] }],\n} } }];"
+      },
+      "id": "fad00000-0000-4000-8000-000000000011",
+      "name": "Anfrage bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 300000
+        },
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2026-10-21"
+            }
+          ]
+        }
+      },
+      "id": "fad00000-0000-4000-8000-000000000012",
+      "name": "Claude",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1980,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "pwAnthropic00001",
+          "name": "Header Auth Anthropic"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Antwort prüfen und in das Format von Paper-Werk bringen (docs/fremdangebote.md).\nconst cfg = $('Konfiguration').first().json;\nconst antwort = $input.first().json;\nif (antwort.stop_reason === 'max_tokens') {\n  throw new Error('Das Angebot ist zu lang und wurde nicht vollständig gelesen.');\n}\n// Nur bei end_turn ist die Antwort vollständig und entspricht dem Schema.\nif (antwort.stop_reason !== 'end_turn') {\n  throw new Error('Claude hat das Angebot nicht gelesen: ' + antwort.stop_reason + '. Erneut einlesen.');\n}\nconst daten = JSON.parse(antwort.content.filter((b) => b.type === 'text').at(-1).text);\nconst einleser = antwort.model ?? cfg.modell;\nif (!daten.ist_angebot) throw new Error('Das Dokument ist kein Angebot.');\n\nconst zahl = (wert) => /^-?\\d+(\\.\\d+)?$/.test(String(wert ?? '').trim()) ? String(wert).trim() : null;\nconst runden = (wert, stellen) => zahl(wert) === null ? null : Number(wert).toFixed(stellen);\nconst datum = (wert) => /^\\d{4}-\\d{2}-\\d{2}$/.test(wert ?? '') ? wert : null;\n\nconst werte = {\n  einleser: einleser,\n  lieferant: daten.lieferant,\n  nummer: daten.nummer,\n  datum: datum(daten.datum),\n  gueltig_bis: datum(daten.gueltig_bis),\n  projektreferenz: daten.projektreferenz,\n  notiz: [daten.bindefrist && 'Bindefrist laut Angebot: ' + daten.bindefrist, daten.hinweis]\n    .filter(Boolean).join('\\n'),\n  betrag_netto: runden(daten.betrag_netto, 2),\n  positionen: daten.positionen.map(({ ueberschrift, ...p }) => ({\n    ...p,\n    // Ohne die Zwischenüberschrift sagt „für Facharbeiter“ nicht, wofür.\n    bezeichnung: [ueberschrift.replace(/[:\\s]+$/, ''), p.bezeichnung].filter(Boolean).join(': '),\n    menge: runden(p.menge, 6),\n    einzelpreis: runden(p.einzelpreis, 6),\n    betrag: runden(p.betrag, 2),\n  })),\n};\n\n// Projektnummer aus Paperless.\nlet projekt = '';\nif (cfg.doc_id > 0) {\n  const feld = ($('Feldliste holen').first().json.results ?? [])\n    .find((f) => f.name.toLowerCase() === cfg.feld_projekt.toLowerCase());\n  projekt = ($('Dokument holen').first().json.custom_fields ?? [])\n    .find((f) => f.field === feld?.id)?.value ?? '';\n}\nreturn [{ json: { werte, projekt, angebot_id: cfg.angebot_id } }];"
+      },
+      "id": "fad00000-0000-4000-8000-000000000013",
+      "name": "Werte prüfen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $('Konfiguration').first().json.doc_id > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "fad00000-0000-4000-8000-000000000014",
+      "name": "Neu aus Paperless?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $json, binary: $('PDF aus Paperless').first().binary }];"
+      },
+      "id": "fad00000-0000-4000-8000-000000000015",
+      "name": "PDF anhängen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Konfiguration').first().json.paperwerk_url }}/api/v1/fremdangebote/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 60000
+        },
+        "method": "POST",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "datei",
+              "inputDataFieldName": "data"
+            },
+            {
+              "name": "paperless_id",
+              "value": "={{ $('Konfiguration').first().json.doc_id }}"
+            },
+            {
+              "name": "projekt",
+              "value": "={{ $json.projekt }}"
+            }
+          ]
+        }
+      },
+      "id": "fad00000-0000-4000-8000-000000000016",
+      "name": "Angebot anlegen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2860,
+        -120
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "pwApiToken000001",
+          "name": "Header Auth paper-werk"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Konfiguration').first().json.paperwerk_url }}/api/v1/fremdangebote/{{ $('Konfiguration').first().json.angebot_id || $json.id }}/einlesen/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 60000
+        },
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $('Werte prüfen').first().json.werte }}"
+      },
+      "id": "fad00000-0000-4000-8000-000000000017",
+      "name": "An Paper-Werk",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3080,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "pwApiToken000001",
+          "name": "Header Auth paper-werk"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const a = $input.first().json;\nreturn [{ json: { id: a.id, lieferant: a.lieferant, positionen: a.positionen, abweichung: a.abweichung, adresse: a.admin_url } }];"
+      },
+      "id": "fad00000-0000-4000-8000-000000000018",
+      "name": "Ergebnis",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Aufruf": {
+      "main": [
+        [
+          {
+            "node": "Konfiguration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Konfiguration": {
+      "main": [
+        [
+          {
+            "node": "Aus Paperless?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aus Paperless?": {
+      "main": [
+        [
+          {
+            "node": "Dokument holen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "PDF aus Paper-Werk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dokument holen": {
+      "main": [
+        [
+          {
+            "node": "Feldliste holen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Feldliste holen": {
+      "main": [
+        [
+          {
+            "node": "PDF aus Paperless",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF aus Paperless": {
+      "main": [
+        [
+          {
+            "node": "Anfrage bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF aus Paper-Werk": {
+      "main": [
+        [
+          {
+            "node": "Anfrage bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anfrage bauen": {
+      "main": [
+        [
+          {
+            "node": "Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Werte prüfen": {
+      "main": [
+        [
+          {
+            "node": "Neu aus Paperless?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF anhängen": {
+      "main": [
+        [
+          {
+            "node": "Angebot anlegen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Angebot anlegen": {
+      "main": [
+        [
+          {
+            "node": "An Paper-Werk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "An Paper-Werk": {
+      "main": [
+        [
+          {
+            "node": "Ergebnis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Neu aus Paperless?": {
+      "main": [
+        [
+          {
+            "node": "PDF anhängen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "An Paper-Werk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude": {
+      "main": [
+        [
+          {
+            "node": "Werte prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Europe/Berlin"
+  },
+  "active": false,
+  "pinData": {}
+}
