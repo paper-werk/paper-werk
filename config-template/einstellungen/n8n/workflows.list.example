@@ -10,8 +10,9 @@
 #
 # n8n veröffentlicht einen Workflow nur, wenn alle seine Credentials in n8n
 # existieren. Für die Einträge mit ';true' müssen deshalb
-# alle fünf Credentials aus credentials.json.example importiert sein, auch
-# "Header Auth Mistral". Ein Platzhalter als Wert genügt.
+# alle sechs Credentials aus credentials.json.example importiert sein, auch
+# "Header Auth Mistral" und "Header Auth Anthropic". Ein Platzhalter als Wert
+# genügt.
 #
 
 # ── Fehlermeldung: muss aktiv sein ───────────────────────────────────────────
@@ -52,6 +53,7 @@ n8n/fehler-melden-test.json;false
 # verlangt, dass er dann schon veröffentlicht ist.
 n8n/sub-einstellungen.json;true
 n8n/sub-handschrift-ocr-titel.json;true
+n8n/sub-fehler-tag.json;true
 #
 # sub-duo-versand und sub-stb-versand sind die beiden Unterbauten des
 # Steuerversands. Sie stehen BEIDE hier, obwohl immer nur einer benutzt
@@ -136,3 +138,9 @@ n8n/paper-werk-eingangsrechnung.json;true
 # "Rechnungsfelder erkennen" (manuell gestartet). Dieselben
 # Voraussetzungen wie oben, dazu die Credential "Header Auth Mistral".
 n8n/rechnung-parsen.json;true
+# fremdangebot-einlesen-claude liest Angebote von Lieferanten mit Claude,
+# gestartet vom Upload in paper-werk (Ereignisregel) oder vom Paperless-Ablauf
+# "Fremdangebot einlesen". Dieselben Voraussetzungen, dazu die Credential
+# "Header Auth Anthropic", siehe docs/fremdangebote-einlesen.md.
+n8n/sub-fremdangebot-einlesen-claude.json;true
+n8n/fremdangebot-einlesen-claude.json;true
