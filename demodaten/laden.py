@@ -194,7 +194,7 @@ class Lader:
                 bezeichnung=e['bezeichnung'],
                 langtext=e.get('langtext', ''),
                 einheit=self.einheit(e.get('einheit', 'Stk')),
-                einzelpreis=Decimal(e['preis']),
+                fester_preis=Decimal(e['preis']),
                 steuersatz=e.get('steuersatz', steuersatz_vorgabe()),
                 kontierbar=e.get('kontierbar', True),
             )
@@ -710,19 +710,19 @@ class Lader:
             leistungsdatum_bis=belegtag - timedelta(
                 days=angaben.get('leistung_bis_tagen', 0)),
         )
-        for position in auftrag.positionen.all():
-            faktura_services.position_hinzufuegen(
-                beleg=beleg, bezeichnung=position.bezeichnung,
-                menge=position.menge, einheit=position.einheit,
-                einzelpreis=position.einzelpreis,
-                steuersatz=position.steuersatz,
-                auftragsposition=position,
-            )
-
-        # Über denselben Dienst wie in der Maske: je Abschlagsposition eine
-        # Abzugszeile mit Verweis auf das, was sie absetzt. Ohne Verweis hielte
-        # eine spätere Teilschlussrechnung den Abschlag für nicht abgesetzt.
+        # Ueber dieselben Dienste wie in der Maske: Das Absetzen uebernimmt die
+        # Leistung aus den Abschlaegen und zieht sie ab, "Leistung aus dem
+        # Auftrag" ergaenzt den Rest. Die Auftragspositionen selbst einzutragen
+        # ergaebe die Leistung der Abschlaege zweimal.
         faktura_services.abschlaege_absetzen(beleg_id=beleg.pk)
+        offene = faktura_services.offene_auftragspositionen(beleg)
+        mengen = {o.position.pk: o.offen for o in offene
+                  if o.offen > 0 and not o.position.optional}
+        if mengen:
+            faktura_services.auftragsleistung_uebernehmen(
+                beleg_id=beleg.pk, mengen=mengen,
+                stand=faktura_services.auftragsleistung_stand(offene))
+        beleg.refresh_from_db()
         return self.festschreiben(beleg, tage)
 
     def nachtrag(self, projekt, auftrag, angaben):
@@ -900,9 +900,18 @@ class Lader:
         nie überfällig), und die Nummer kommt aus dem Kreis des laufenden
         Jahres statt aus dem des Belegjahres.
         """
+        bestaetigt = {}
+        if faktura_services.zu_pruefen(beleg):
+            # Ab App 0.3.0 verlangt die Schlussrechnung die Bestätigung von
+            # Betrag und Fehlbetrag. Sperren brechen weiter ab.
+            pruefung = faktura_services.schluss_pruefen(beleg)
+            bestaetigt = {'betrag_bestaetigt': pruefung.zahlbetrag,
+                          'fehlbetrag_bestaetigt': pruefung.fehlbetrag,
+                          'mengen_bestaetigt': True}
         return faktura_services.beleg_festschreiben(
             beleg_id=beleg.pk,
             belegdatum=self.heute - timedelta(days=tage),
+            **bestaetigt,
         )
 
     # -- Nachschlagen, immer über Namen -------------------------------------
